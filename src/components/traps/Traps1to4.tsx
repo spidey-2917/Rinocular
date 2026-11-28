@@ -29,8 +29,10 @@ import { checkLenderWhitelist, RBI_LENDERS } from '../../data/rbiLenders';
 import { BnplProvider, SpendingBucket } from '../../types/radar';
 import {
   buildCollisionTimeline,
+  computeDaysUntilDate,
   computeMinimumDueImpact,
   computeTrueCostXRay,
+  formatDurationMonthsAndDays,
   formatINR,
   formatOrdinalDay,
   parseSmsBillText,
@@ -60,12 +62,12 @@ export const Trap1CollisionRadar: React.FC = () => {
   const [safeLimitPct, setSafeLimitPct] = useState(25);
   const [provider, setProvider] = useState<string>('Simpl (Zomato/Dunzo)');
   const [billingCycle, setBillingCycle] = useState<'15-Day BNPL' | 'Monthly EMI'>('15-Day BNPL');
-  const [totalBalance, setTotalBalance] = useState('12600');
-  const [monthlyAmount, setMonthlyAmount] = useState('3200');
-  const [aprRate, setAprRate] = useState('24');
-  const [dueDay, setDueDay] = useState('5');
-  const [remainingMonths, setRemainingMonths] = useState('4');
-  const [lateFee, setLateFee] = useState('350');
+  const [totalBalance, setTotalBalance] = useState('');
+  const [monthlyAmount, setMonthlyAmount] = useState('');
+  const [aprRate, setAprRate] = useState('');
+  const [dueDay, setDueDay] = useState('');
+  const [remainingMonths, setRemainingMonths] = useState('1');
+  const [lateFee, setLateFee] = useState('');
   const [bucket, setBucket] = useState<SpendingBucket>('Lifestyle');
   const [smsText, setSmsText] = useState('');
   const [smsNotice, setSmsNotice] = useState('');
@@ -235,9 +237,11 @@ export const Trap1CollisionRadar: React.FC = () => {
               />
               <input
                 type="number"
-                value={essentials.monthlyIncome}
+                min={0}
+                placeholder="0"
+                value={essentials.monthlyIncome || ''}
                 onChange={(e) =>
-                  updateEssentials({ monthlyIncome: Math.max(1000, Number(e.target.value) || 0) })
+                  updateEssentials({ monthlyIncome: Math.max(0, Number(e.target.value) || 0) })
                 }
                 className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:border-white/40 focus:outline-none"
               />
@@ -582,15 +586,16 @@ export const Trap2MinimumDue: React.FC = () => {
   const { cards, upsertCard } = useRadar();
   const activeCard = cards[0];
 
-  const [cardName, setCardName] = useState(activeCard?.cardName ?? 'HDFC Millennia Credit Card');
-  const [totalBill, setTotalBill] = useState(String(activeCard?.totalBill ?? 35000));
-  const [minimumDue, setMinimumDue] = useState(String(activeCard?.minimumDue ?? 1750));
-  const [maxPayToday, setMaxPayToday] = useState('15000');
-  const [apr, setApr] = useState(String(activeCard?.aprPercent ?? 42));
-  const [dueDate, setDueDate] = useState(activeCard?.dueDate ?? '2026-12-05');
-  const [newSwipes, setNewSwipes] = useState('10000');
-  const [lateFee, setLateFee] = useState('950');
+  const [cardName, setCardName] = useState(activeCard?.cardName ?? '');
+  const [totalBill, setTotalBill] = useState(activeCard?.totalBill ? String(activeCard.totalBill) : '');
+  const [minimumDue, setMinimumDue] = useState(activeCard?.minimumDue ? String(activeCard.minimumDue) : '');
+  const [maxPayToday, setMaxPayToday] = useState('');
+  const [apr, setApr] = useState(activeCard?.aprPercent ? String(activeCard.aprPercent) : '42');
+  const [dueDate, setDueDate] = useState(activeCard?.dueDate ?? '');
+  const [newSwipes, setNewSwipes] = useState('');
+  const [lateFee, setLateFee] = useState('');
   const [frozen, setFrozen] = useState(Boolean(activeCard?.frozen));
+  const daysUntilDue = useMemo(() => computeDaysUntilDate(dueDate), [dueDate]);
 
   const billNum = Math.max(0, Number(totalBill) || 0);
   const minNum = Math.min(billNum, Math.max(0, Number(minimumDue) || 0));
@@ -767,7 +772,20 @@ export const Trap2MinimumDue: React.FC = () => {
             Amount Paid: <strong>{formatINR(partialNum)}</strong> · Remaining Balance:{' '}
             <strong>{formatINR(impact.partialRemaining)}</strong> · Extra Interest:{' '}
             <strong>{formatINR(impact.partialExtraInterest)}</strong> · Time to Clear:{' '}
-            <strong>{impact.partialMonths || 1} Months</strong> · Status: Partial damage control.
+            <strong>{formatDurationMonthsAndDays(impact.partialMonths)}</strong>
+            {daysUntilDue !== null && (
+              <>
+                {' '}· Due in:{' '}
+                <strong>
+                  {daysUntilDue < 0
+                    ? `${Math.abs(daysUntilDue)} days overdue`
+                    : daysUntilDue === 0
+                    ? 'Today'
+                    : `${daysUntilDue} ${daysUntilDue === 1 ? 'day' : 'days'}`}
+                </strong>
+              </>
+            )}{' '}
+            · Status: Partial damage control.
           </p>
         </div>
 
@@ -776,7 +794,7 @@ export const Trap2MinimumDue: React.FC = () => {
           <div className="flex items-center justify-between">
             <span className="font-display text-base font-semibold text-rose-200">
               Pay Minimum {formatINR(minNum)}: +{formatINR(impact.interestOnly)} Interest + 18% GST (
-              {impact.monthsToClear} Months)
+              {formatDurationMonthsAndDays(impact.monthsToClear)})
             </span>
             <Flame className="w-4 h-4 text-rose-300" />
           </div>
@@ -829,25 +847,25 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
   const { essentials, loans, whatIfOverlay, setWhatIfOverlay } = useRadar();
 
   const [emiType, setEmiType] = useState<'No-Cost EMI' | 'Standard EMI'>('No-Cost EMI');
-  const [itemName, setItemName] = useState('Asus Vivobook Laptop — ₹60,000');
-  const [price, setPrice] = useState('60000');
-  const [lostDiscount, setLostDiscount] = useState('3500');
-  const [months, setMonths] = useState(24);
+  const [itemName, setItemName] = useState('');
+  const [price, setPrice] = useState('');
+  const [lostDiscount, setLostDiscount] = useState('');
+  const [months, setMonths] = useState(12);
   const [hiddenApr, setHiddenApr] = useState('15');
-  const [processingFee, setProcessingFee] = useState('299');
-  const [salary, setSalary] = useState(String(essentials.monthlyIncome));
-  const [workHours, setWorkHours] = useState(String(essentials.monthlyHoursWorked));
+  const [processingFee, setProcessingFee] = useState('');
+  const [salary, setSalary] = useState(essentials.monthlyIncome ? String(essentials.monthlyIncome) : '');
+  const [workHours, setWorkHours] = useState(String(essentials.monthlyHoursWorked || 160));
   const existingEmisDefault = loans
     .filter((l) => !l.killed)
     .reduce((s, l) => s + l.monthlyAmount, 0);
-  const [existingEmis, setExistingEmis] = useState(String(existingEmisDefault));
+  const [existingEmis, setExistingEmis] = useState(existingEmisDefault ? String(existingEmisDefault) : '');
 
-  const priceNum = Math.max(500, Number(price) || 0);
+  const priceNum = Math.max(0, Number(price) || 0);
   const aprNum = Math.max(0, Number(hiddenApr) || 15);
   const feeNum = Math.max(0, Number(processingFee) || 0);
   const discNum = emiType === 'No-Cost EMI' ? Math.max(0, Number(lostDiscount) || 0) : 0;
-  const salNum = Math.max(5000, Number(salary) || 45000);
-  const hrsNum = Math.max(40, Number(workHours) || 160);
+  const salNum = Math.max(0, Number(salary) || 0);
+  const hrsNum = Math.max(1, Number(workHours) || 160);
   const existNum = Math.max(0, Number(existingEmis) || 0);
 
   const calc = useMemo(
@@ -855,18 +873,18 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
     [priceNum, months, feeNum, discNum, aprNum, salNum, hrsNum]
   );
 
-  const hourlyWage = Math.round(salNum / hrsNum);
+  const hourlyWage = salNum > 0 ? Math.round(salNum / hrsNum) : 0;
   const combinedEmis = existNum + calc.effectiveMonthlyOutflow;
-  const incomeSharePct = +((combinedEmis / salNum) * 100).toFixed(1);
-  const overheadPct = +((calc.extraRupeesPaid / priceNum) * 100).toFixed(1);
+  const incomeSharePct = salNum > 0 ? +((combinedEmis / salNum) * 100).toFixed(1) : 0;
+  const overheadPct = priceNum > 0 ? +((calc.extraRupeesPaid / priceNum) * 100).toFixed(1) : 0;
   const diff24vs6 = Math.max(0, calc.compare24m.totalCost - calc.compare6m.totalCost);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Left: True-Cost & Tenure X-Ray Simulator */}
+      {/* Left: True-Cost EMI X-Ray Simulator */}
       <div className="lg:col-span-5 frosted-inner-box p-5 sm:p-6 space-y-4">
         <h3 className="font-display text-lg font-medium text-white">
-          True-Cost &amp; Tenure X-Ray Simulator
+          True-Cost EMI X-Ray Simulator
         </h3>
 
         <div>
@@ -953,9 +971,29 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
         <div className="grid grid-cols-2 gap-3">
           <div>
             <FieldLabel
-              label="Hidden APR (% p.a.)"
-              hint="The interest rate the bank still puts on your bill behind the scenes."
+              label="Bank EMI Rate (% p.a. — Auto 15%)"
+              hint="You don't need to know this! Indian banks use ~13%–16% p.a. behind 'No-Cost' EMIs to compute the 18% GST you pay. Pick a preset or leave at 15%."
             />
+            <div className="flex gap-1.5 mb-1.5">
+              {[
+                { label: '13% Low', val: '13' },
+                { label: '15% Avg', val: '15' },
+                { label: '18% High', val: '18' },
+              ].map((p) => (
+                <button
+                  key={p.val}
+                  type="button"
+                  onClick={() => setHiddenApr(p.val)}
+                  className={`flex-1 rounded-lg border py-1 text-[10px] font-medium transition-colors cursor-pointer ${
+                    hiddenApr === p.val
+                      ? 'border-white bg-white text-black'
+                      : 'border-white/15 bg-white/[0.04] text-white/70 hover:text-white'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
             <input
               type="number"
               value={hiddenApr}
@@ -1137,27 +1175,30 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
  * 4. RBI Lender Shield — Scam Verification Form + 2,027% APR Math + Risk Flags
  * ============================================================================ */
 export const Trap4RbiShield: React.FC = () => {
-  const [query, setQuery] = useState('QuickRupee Pro');
-  const [credited, setCredited] = useState('3600');
-  const [demanded, setDemanded] = useState('5000');
-  const [tenureDays, setTenureDays] = useState('7');
-  const [upfrontFee, setUpfrontFee] = useState<'Yes' | 'No'>('Yes');
-  const [alreadyShared, setAlreadyShared] = useState<'Yes' | 'No'>('Yes');
+  const [query, setQuery] = useState('');
+  const [credited, setCredited] = useState('');
+  const [demanded, setDemanded] = useState('');
+  const [tenureDays, setTenureDays] = useState('');
+  const [upfrontFee, setUpfrontFee] = useState<'Yes' | 'No'>('No');
+  const [alreadyShared, setAlreadyShared] = useState<'Yes' | 'No'>('No');
   const [perms, setPerms] = useState({
-    contacts: true,
-    gallery: true,
-    sms: true,
+    contacts: false,
+    gallery: false,
+    sms: false,
   });
 
   const result = useMemo(() => checkLenderWhitelist(query), [query]);
 
-  const credNum = Math.max(100, Number(credited) || 3600);
-  const demNum = Math.max(credNum, Number(demanded) || 5000);
-  const daysNum = Math.max(1, Number(tenureDays) || 7);
+  const credNum = Math.max(0, Number(credited) || 0);
+  const demNum = Math.max(credNum, Number(demanded) || 0);
+  const daysNum = Math.max(0, Number(tenureDays) || 0);
 
-  const trueAnnualApr = Math.round(((demNum - credNum) / credNum) * (365 / daysNum) * 100);
-  const upfrontCutPct = Math.round(((demNum - credNum) / demNum) * 100);
-  const isIllegalTenure = daysNum < 60;
+  const trueAnnualApr =
+    credNum > 0 && demNum > credNum && daysNum > 0
+      ? Math.round(((demNum - credNum) / credNum) * (365 / daysNum) * 100)
+      : 0;
+  const upfrontCutPct = demNum > 0 ? Math.round(((demNum - credNum) / demNum) * 100) : 0;
+  const isIllegalTenure = daysNum > 0 && daysNum < 60;
   const hasInvasivePerms = perms.contacts || perms.gallery || perms.sms;
   const isUnverified = result.status === 'UNVERIFIED';
 

@@ -28,9 +28,9 @@ export const TRAPS_METADATA: TrapMeta[] = [
   {
     id: 3,
     code: '03',
-    shortTitle: 'True-Cost & Tenure X-Ray',
+    shortTitle: 'True-Cost EMI X-Ray',
     trapName: 'Fake "No-Cost" & Long-Tenure EMIs',
-    counterModule: '3-Second True-Cost & Tenure X-Ray',
+    counterModule: '3-Second True-Cost EMI X-Ray',
     tagline: 'Reveal lost discounts, 18% GST on hidden interest, and hours of work.',
     badge: 'PRE-CHECKOUT',
   },
@@ -217,7 +217,12 @@ export function buildCollisionTimeline(
 
     const extra = m < whatIfMonths ? whatIfMonthly : 0;
     const total = Math.round(baseBills + extra);
-    const incomeRatio = Math.round((total / disposableForDebt) * 100);
+    const incomeRatio =
+      essentials.monthlyIncome <= 0
+        ? total > 0
+          ? 100
+          : 0
+        : Math.round((total / disposableForDebt) * 100);
 
     let status: 'Safe' | 'Caution' | 'Collision' = 'Safe';
     if (incomeRatio >= 65) status = 'Collision';
@@ -234,6 +239,22 @@ export function buildCollisionTimeline(
     });
   }
   return points;
+}
+
+export function computeDaysUntilDate(dateStr: string): number | null {
+  if (!dateStr) return null;
+  const target = new Date(dateStr);
+  if (Number.isNaN(target.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  target.setHours(0, 0, 0, 0);
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+export function formatDurationMonthsAndDays(months: number): string {
+  if (months <= 0) return '0 days';
+  const days = months * 30;
+  return `${months} ${months === 1 ? 'month' : 'months'} (~${days} days)`;
 }
 
 export function computeMinimumDueImpact(
@@ -301,9 +322,15 @@ export function computeTrueCostXRay(
 ) {
   const safeMonths = Math.max(1, months);
   const monthlyRate = assumedHiddenApr / 100 / 12;
-  // Standard reducing balance EMI interest + 18% GST on interest component
-  const totalInterestRaw =
-    itemPrice * monthlyRate * ((safeMonths + 1) / 2);
+  // Exact Indian bank reducing-balance EMI formula: EMI = P * r * (1+r)^n / ((1+r)^n - 1)
+  const calcReducingInterest = (p: number, m: number) => {
+    if (p <= 0 || m <= 1 || monthlyRate <= 0) return 0;
+    const factor = Math.pow(1 + monthlyRate, m);
+    const emi = (p * monthlyRate * factor) / (factor - 1);
+    return Math.max(0, emi * m - p);
+  };
+
+  const totalInterestRaw = calcReducingInterest(itemPrice, safeMonths);
   const gstOnInterest = totalInterestRaw * 0.18;
   const gstOnProcessing = processingFee * 0.18;
 
@@ -315,13 +342,13 @@ export function computeTrueCostXRay(
     (itemPrice + gstOnInterest) / safeMonths + (processingFee + gstOnProcessing) / safeMonths
   );
 
-  const hourlyWage = Math.max(100, monthlyIncome / Math.max(40, monthlyHoursWorked));
-  const extraHoursOfWork = +(extraRupeesPaid / hourlyWage).toFixed(1);
-  const totalHoursOfWork = +(trueTotalCost / hourlyWage).toFixed(1);
+  const hourlyWage = monthlyIncome > 0 ? Math.max(1, monthlyIncome / Math.max(1, monthlyHoursWorked)) : 0;
+  const extraHoursOfWork = hourlyWage > 0 ? +(extraRupeesPaid / hourlyWage).toFixed(1) : 0;
+  const totalHoursOfWork = hourlyWage > 0 ? +(trueTotalCost / hourlyWage).toFixed(1) : 0;
 
   // Compare 6m vs 24m
   const calcFor = (m: number) => {
-    const intRaw = itemPrice * monthlyRate * ((m + 1) / 2);
+    const intRaw = calcReducingInterest(itemPrice, m);
     const gst = intRaw * 0.18;
     const extra = Math.round(lostInstantDiscount + processingFee * 1.18 + gst);
     return {

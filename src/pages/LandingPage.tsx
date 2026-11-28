@@ -33,8 +33,8 @@ export const LandingPage: React.FC = () => {
 
   const cardSample = cards[0];
   const minDueSample = computeMinimumDueImpact(
-    cardSample?.totalBill ?? 35000,
-    cardSample?.minimumDue ?? 1750,
+    cardSample?.totalBill ?? 0,
+    cardSample?.minimumDue ?? 0,
     cardSample?.aprPercent ?? 42
   );
 

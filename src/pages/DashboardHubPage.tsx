@@ -294,9 +294,9 @@ export const DashboardHubPage: React.FC = () => {
           </div>
         );
       case 5: {
-        const total = ious.reduce((s, i) => s + i.totalBorrowed, 0) || 10000;
+        const total = ious.reduce((s, i) => s + i.totalBorrowed, 0);
         const paid = ious.reduce((s, i) => s + i.paidSoFar, 0);
-        const pct = Math.min(100, Math.round((paid / total) * 100));
+        const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
         return (
           <div className="w-16 space-y-1" aria-hidden="true">
             <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">

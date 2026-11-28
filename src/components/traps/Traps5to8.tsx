@@ -31,11 +31,11 @@ export const Trap5PersonalIou: React.FC = () => {
 
   const [personName, setPersonName] = useState('');
   const [relation, setRelation] = useState<PersonalIouItem['relation']>('Roommate');
-  const [dateBorrowed, setDateBorrowed] = useState('2026-10-10');
-  const [amount, setAmount] = useState('12000');
-  const [repaidSoFar, setRepaidSoFar] = useState('4000');
-  const [targetDate, setTargetDate] = useState('2027-01-31');
-  const [splits, setSplits] = useState('2');
+  const [dateBorrowed, setDateBorrowed] = useState('');
+  const [amount, setAmount] = useState('');
+  const [repaidSoFar, setRepaidSoFar] = useState('');
+  const [targetDate, setTargetDate] = useState('');
+  const [splits, setSplits] = useState('1');
   const [repayMode, setRepayMode] = useState<'UPI' | 'Cash'>('UPI');
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High'>('High');
   const [personalNote, setPersonalNote] = useState('');
@@ -358,7 +358,7 @@ export const Trap6EscapeWealth: React.FC = () => {
   const { essentials, loans, cards, ious, updateEssentials, markLoanKilled } = useRadar();
   const [incomeType, setIncomeType] = useState<'Salaried' | 'Freelance' | 'Allowance'>('Salaried');
   const [strategy, setStrategy] = useState<'avalanche' | 'snowball'>('snowball');
-  const [extraMonthly, setExtraMonthly] = useState(6000);
+  const [extraMonthly, setExtraMonthly] = useState(0);
 
   const safeStats = useMemo(
     () => computeSafeToSpend(essentials, loans, cards, ious),
@@ -625,17 +625,17 @@ export const Trap7FeeDetector: React.FC = () => {
   const [mode, setMode] = useState<'rent' | 'edtech'>('edtech');
 
   // Rent / Hostel on Credit state
-  const [monthlyRent, setMonthlyRent] = useState('15000');
+  const [monthlyRent, setMonthlyRent] = useState('');
   const [feePercent, setFeePercent] = useState('2.5');
   const [leaseMonths, setLeaseMonths] = useState('12');
   const [paymentMethod, setPaymentMethod] = useState('Credit Card Rent App');
   const [copiedNote, setCopiedNote] = useState(false);
 
-  // Course / EdTech Loan state (from the lassoed reference!)
-  const [courseCashPrice, setCourseCashPrice] = useState('40000');
-  const [courseEmi, setCourseEmi] = useState('4000');
+  // Course / EdTech Loan state
+  const [courseCashPrice, setCourseCashPrice] = useState('');
+  const [courseEmi, setCourseEmi] = useState('');
   const [courseMonths, setCourseMonths] = useState('12');
-  const [courseFileFee, setCourseFileFee] = useState('1500');
+  const [courseFileFee, setCourseFileFee] = useState('');
 
   // Rent calculations (base fee + 18% GST on fee)
   const rentNum = Math.max(0, Number(monthlyRent) || 0);
@@ -647,14 +647,14 @@ export const Trap7FeeDetector: React.FC = () => {
   const totalLeaseLeak = Math.round(totalMonthlyLeak * leaseNum);
 
   // EdTech calculations
-  const cashNum = Math.max(1000, Number(courseCashPrice) || 40000);
-  const emiNum = Math.max(0, Number(courseEmi) || 4000);
+  const cashNum = Math.max(0, Number(courseCashPrice) || 0);
+  const emiNum = Math.max(0, Number(courseEmi) || 0);
   const mosNum = Math.max(1, Number(courseMonths) || 12);
-  const fileNum = Math.max(0, Number(courseFileFee) || 1500);
+  const fileNum = Math.max(0, Number(courseFileFee) || 0);
   const totalEmiPayments = emiNum * mosNum;
   const trueTotalCourse = totalEmiPayments + fileNum;
-  const hiddenCourseExtra = Math.max(0, trueTotalCourse - cashNum);
-  const courseMarkupPct = +((hiddenCourseExtra / cashNum) * 100).toFixed(1);
+  const hiddenCourseExtra = cashNum > 0 ? Math.max(0, trueTotalCourse - cashNum) : 0;
+  const courseMarkupPct = cashNum > 0 ? +((hiddenCourseExtra / cashNum) * 100).toFixed(1) : 0;
 
   const handleCopyRentNote = async () => {
     try {
@@ -932,12 +932,12 @@ export const Trap8CreditHealth: React.FC = () => {
   const { cards, upsertCard } = useRadar();
   const card = cards[0];
 
-  const [cardLabel, setCardLabel] = useState(card?.cardName ?? 'HDFC Millennia');
-  const [limit, setLimit] = useState(String(card?.creditLimit ?? 100000));
-  const [spend, setSpend] = useState(String(card?.currentSpend ?? 68000));
-  const [statementDay, setStatementDay] = useState(String(card?.statementDay ?? 15));
-  const [oldestMonths, setOldestMonths] = useState('14');
-  const [inquiries90d, setInquiries90d] = useState('3');
+  const [cardLabel, setCardLabel] = useState(card?.cardName ?? '');
+  const [limit, setLimit] = useState(card?.creditLimit ? String(card.creditLimit) : '');
+  const [spend, setSpend] = useState(card?.currentSpend ? String(card.currentSpend) : '');
+  const [statementDay, setStatementDay] = useState(card?.statementDay ? String(card.statementDay) : '');
+  const [oldestMonths, setOldestMonths] = useState('');
+  const [inquiries90d, setInquiries90d] = useState('0');
   const [missed6m, setMissed6m] = useState<'No' | 'Yes'>('No');
   const [paidEarlyDone, setPaidEarlyDone] = useState(false);
 
@@ -945,9 +945,9 @@ export const Trap8CreditHealth: React.FC = () => {
     () => ({
       ...card,
       cardName: cardLabel,
-      creditLimit: Math.max(1000, Number(limit) || 100000),
+      creditLimit: Math.max(0, Number(limit) || 0),
       currentSpend: Math.max(0, Number(spend) || 0),
-      statementDay: Math.min(28, Math.max(1, Number(statementDay) || 15)),
+      statementDay: Math.min(28, Math.max(1, Number(statementDay) || 1)),
     }),
     [card, cardLabel, limit, spend, statementDay]
   );
