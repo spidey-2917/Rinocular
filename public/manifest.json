@@ -1,0 +1,21 @@
+{
+  "name": "Rinocular — Silent Debt Radar",
+  "short_name": "Rinocular",
+  "description": "Zero-automation debt defense for Indian students & young professionals.",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    {
+      "src": "/rinocular-logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/rinocular-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
