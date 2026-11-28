@@ -1,6 +1,6 @@
 # Rinocular — Silent Debt Radar (Frontend V1)
 
-React 19 + TypeScript + Vite + Tailwind CSS v4 frontend for **Rinocular (Zero-Automation V1)**, implementing all 8 direct-input debt defense modules.
+Silent Debt Radar helps young Indians track what they owe, check EMI costs, spot heavy repayment months, and plan their way out of debt—without linking a bank account.
 
 ---
 
