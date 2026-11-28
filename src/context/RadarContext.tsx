@@ -71,6 +71,8 @@ interface RadarContextValue extends RadarState {
   upsertCard: (card: CreditCardItem) => void;
   addCard: (card: Omit<CreditCardItem, 'id'>) => void;
   addIou: (iou: Omit<PersonalIouItem, 'id'>) => void;
+  updateIou: (id: string, patch: Partial<PersonalIouItem>) => void;
+  deleteIou: (id: string) => void;
   advanceIouMilestone: (id: string) => void;
   setWhatIfOverlay: (overlay: RadarState['whatIfOverlay']) => void;
   resetDemoData: () => void;
@@ -327,6 +329,20 @@ export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }));
   };
 
+  const updateIou = (id: string, patch: Partial<PersonalIouItem>) => {
+    setState((prev) => ({
+      ...prev,
+      ious: prev.ious.map((iou) => (iou.id === id ? { ...iou, ...patch } : iou)),
+    }));
+  };
+
+  const deleteIou = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      ious: prev.ious.filter((iou) => iou.id !== id),
+    }));
+  };
+
   const advanceIouMilestone = (id: string) => {
     setState((prev) => ({
       ...prev,
@@ -409,6 +425,8 @@ export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         upsertCard,
         addCard,
         addIou,
+        updateIou,
+        deleteIou,
         advanceIouMilestone,
         setWhatIfOverlay,
         resetDemoData: wipeAllData,

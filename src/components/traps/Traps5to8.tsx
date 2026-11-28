@@ -6,10 +6,12 @@ import {
   Copy,
   Gauge,
   HeartHandshake,
+  Pencil,
   Plus,
   Rocket,
   Shield,
   ShieldCheck,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { useRadar } from '../../context/RadarContext';
@@ -27,7 +29,8 @@ import {
  * 5. Personal IOU Tracker — Private Form, Milestones & Ready-to-Copy WhatsApp Note
  * ============================================================================ */
 export const Trap5PersonalIou: React.FC = () => {
-  const { ious, addIou, advanceIouMilestone } = useRadar();
+  const { ious, addIou, updateIou, deleteIou, advanceIouMilestone } = useRadar();
+  const [editingIouId, setEditingIouId] = useState<string | null>(null);
 
   const [personName, setPersonName] = useState('');
   const [relation, setRelation] = useState<PersonalIouItem['relation']>('Roommate');
@@ -306,18 +309,92 @@ export const Trap5PersonalIou: React.FC = () => {
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
                 <span>
-                  {iou.milestonesTotal} installments of {formatINR(perMilestone)} · Target {iou.targetDate}
+                  {iou.milestonesTotal} installments of {formatINR(perMilestone)} · Target {iou.targetDate || 'Flexible'}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => advanceIouMilestone(iou.id)}
-                  disabled={rem === 0}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-[11px] font-semibold text-black disabled:opacity-40 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {rem === 0 ? 'Repaid' : `Log ${formatINR(Math.min(rem, perMilestone))} Milestone`}
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditingIouId(editingIouId === iou.id ? null : iou.id)}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-white/85 hover:bg-white/[0.12] cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    {editingIouId === iou.id ? 'Done' : 'Edit'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteIou(iou.id)}
+                    className="inline-flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-300 hover:bg-rose-500/20 cursor-pointer"
+                    title="Delete IOU"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => advanceIouMilestone(iou.id)}
+                    disabled={rem === 0}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-[11px] font-semibold text-black disabled:opacity-40 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {rem === 0 ? 'Repaid' : `Log ${formatINR(Math.min(rem, perMilestone))} Milestone`}
+                  </button>
+                </div>
               </div>
+
+              {editingIouId === iou.id && (
+                <div className="mt-3 pt-3 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                  <div>
+                    <label className="block text-[10px] text-white/55 mb-1">Total Borrowed (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={iou.totalBorrowed}
+                      onChange={(e) =>
+                        updateIou(iou.id, { totalBorrowed: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                      className="w-full rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs text-white tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-white/55 mb-1">Paid So Far (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={iou.totalBorrowed}
+                      value={iou.paidSoFar}
+                      onChange={(e) =>
+                        updateIou(iou.id, {
+                          paidSoFar: Math.min(iou.totalBorrowed, Math.max(0, Number(e.target.value) || 0)),
+                        })
+                      }
+                      className="w-full rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs text-white tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-white/55 mb-1">Splits / EMIs</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={24}
+                      value={iou.milestonesTotal}
+                      onChange={(e) =>
+                        updateIou(iou.id, {
+                          milestonesTotal: Math.max(1, Number(e.target.value) || 1),
+                        })
+                      }
+                      className="w-full rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs text-white tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-white/55 mb-1">Target Date</label>
+                    <input
+                      type="date"
+                      value={iou.targetDate}
+                      onChange={(e) => updateIou(iou.id, { targetDate: e.target.value })}
+                      className="w-full rounded-lg border border-white/15 bg-black/40 px-2.5 py-1.5 text-xs text-white"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
@@ -485,23 +562,34 @@ export const Trap6EscapeWealth: React.FC = () => {
           </div>
         </div>
 
-        <div className="space-y-1.5 pt-1">
-          <div className="flex justify-between text-xs">
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 text-white/70">
               Extra Monthly Cash to Kill Debt
               <InfoHint
-                label="Extra Monthly Cash Slider"
-                text="Any extra money you can put toward your loans each month to finish them faster."
+                label="Extra Monthly Cash"
+                text="Type any extra monthly amount or drag the slider to put toward your loans and finish faster."
               />
             </span>
-            <span className="font-semibold tabular-nums text-white">{formatINR(extraMonthly)}/mo</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-white/50">₹</span>
+              <input
+                type="number"
+                min={0}
+                value={extraMonthly || ''}
+                placeholder="0"
+                onChange={(e) => setExtraMonthly(Math.max(0, Number(e.target.value) || 0))}
+                className="w-24 rounded-lg border border-white/20 bg-white/[0.06] px-2 py-1 text-right text-xs font-semibold tabular-nums text-white focus:border-white/45 focus:outline-none"
+              />
+              <span className="text-white/50">/mo</span>
+            </div>
           </div>
           <input
             type="range"
             min={0}
             max={20000}
             step={500}
-            value={extraMonthly}
+            value={Math.min(20000, extraMonthly)}
             onChange={(e) => setExtraMonthly(Number(e.target.value))}
             className="w-full accent-white"
           />

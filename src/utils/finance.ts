@@ -318,7 +318,8 @@ export function computeTrueCostXRay(
   lostInstantDiscount: number,
   assumedHiddenApr: number,
   monthlyIncome: number,
-  monthlyHoursWorked: number
+  monthlyHoursWorked: number,
+  emiType: 'No-Cost EMI' | 'Standard EMI' = 'No-Cost EMI'
 ) {
   const safeMonths = Math.max(1, months);
   const monthlyRate = assumedHiddenApr / 100 / 12;
@@ -333,13 +334,15 @@ export function computeTrueCostXRay(
   const totalInterestRaw = calcReducingInterest(itemPrice, safeMonths);
   const gstOnInterest = totalInterestRaw * 0.18;
   const gstOnProcessing = processingFee * 0.18;
+  const interestPaidByUser = emiType === 'Standard EMI' ? totalInterestRaw : 0;
 
   const extraRupeesPaid = Math.round(
-    lostInstantDiscount + processingFee + gstOnProcessing + gstOnInterest
+    lostInstantDiscount + processingFee + gstOnProcessing + interestPaidByUser + gstOnInterest
   );
   const trueTotalCost = Math.round(itemPrice + extraRupeesPaid);
   const effectiveMonthlyOutflow = Math.round(
-    (itemPrice + gstOnInterest) / safeMonths + (processingFee + gstOnProcessing) / safeMonths
+    (itemPrice + interestPaidByUser + gstOnInterest) / safeMonths +
+      (processingFee + gstOnProcessing) / safeMonths
   );
 
   const hourlyWage = monthlyIncome > 0 ? Math.max(1, monthlyIncome / Math.max(1, monthlyHoursWorked)) : 0;
@@ -350,10 +353,11 @@ export function computeTrueCostXRay(
   const calcFor = (m: number) => {
     const intRaw = calcReducingInterest(itemPrice, m);
     const gst = intRaw * 0.18;
-    const extra = Math.round(lostInstantDiscount + processingFee * 1.18 + gst);
+    const userInt = emiType === 'Standard EMI' ? intRaw : 0;
+    const extra = Math.round(lostInstantDiscount + processingFee * 1.18 + userInt + gst);
     return {
       months: m,
-      monthlyEmi: Math.round((itemPrice + gst) / m),
+      monthlyEmi: Math.round((itemPrice + userInt + gst) / m),
       extraPaid: extra,
       totalCost: Math.round(itemPrice + extra),
     };

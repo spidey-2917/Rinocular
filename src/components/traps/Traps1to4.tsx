@@ -850,7 +850,9 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
   const [itemName, setItemName] = useState('');
   const [price, setPrice] = useState('');
   const [lostDiscount, setLostDiscount] = useState('');
-  const [months, setMonths] = useState(12);
+  const [tenureYears, setTenureYears] = useState('1');
+  const [tenureMonths, setTenureMonths] = useState('0');
+  const months = Math.max(1, (Number(tenureYears) || 0) * 12 + (Number(tenureMonths) || 0));
   const [hiddenApr, setHiddenApr] = useState('15');
   const [processingFee, setProcessingFee] = useState('');
   const [salary, setSalary] = useState(essentials.monthlyIncome ? String(essentials.monthlyIncome) : '');
@@ -869,8 +871,8 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
   const existNum = Math.max(0, Number(existingEmis) || 0);
 
   const calc = useMemo(
-    () => computeTrueCostXRay(priceNum, months, feeNum, discNum, aprNum, salNum, hrsNum),
-    [priceNum, months, feeNum, discNum, aprNum, salNum, hrsNum]
+    () => computeTrueCostXRay(priceNum, months, feeNum, discNum, aprNum, salNum, hrsNum, emiType),
+    [priceNum, months, feeNum, discNum, aprNum, salNum, hrsNum, emiType]
   );
 
   const hourlyWage = salNum > 0 ? Math.round(salNum / hrsNum) : 0;
@@ -949,22 +951,32 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
 
         <div>
           <FieldLabel
-            label="EMI Tenure (6 / 12 / 24 Months)"
-            hint="How many months you are splitting the payment into."
+            label={`EMI Tenure (Years & Months — Total: ${months} mo)`}
+            hint="Enter how many years and months you are splitting the payment into."
           />
-          <div className="grid grid-cols-3 rounded-xl border border-white/15 bg-black/40 p-1">
-            {[6, 12, 24].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMonths(m)}
-                className={`rounded-lg py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                  months === m ? 'bg-white text-black' : 'text-white/65 hover:text-white'
-                }`}
-              >
-                {m} Months
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[10px] text-white/50 mb-1">Years</label>
+              <input
+                type="number"
+                min={0}
+                max={30}
+                value={tenureYears}
+                onChange={(e) => setTenureYears(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:border-white/40 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[10px] text-white/50 mb-1">Months</label>
+              <input
+                type="number"
+                min={0}
+                max={11}
+                value={tenureMonths}
+                onChange={(e) => setTenureMonths(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:border-white/40 focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
