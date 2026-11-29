@@ -144,8 +144,30 @@ const ObsidianBlobCanvas: React.FC = () => {
       ctx.fillRect(0, 0, w, h);
 
       ctx.restore();
-      rafId = requestAnimationFrame(draw);
+      const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      draw(start);
+      return () => {
+        window.removeEventListener('resize', resize);
+      };
+    }
+
+    rafId = requestAnimationFrame(draw);
     };
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      draw(start);
+      return () => {
+        window.removeEventListener('resize', resize);
+      };
+    }
 
     rafId = requestAnimationFrame(draw);
     return () => {

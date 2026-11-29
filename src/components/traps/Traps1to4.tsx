@@ -128,7 +128,11 @@ export const Trap1CollisionRadar: React.FC = () => {
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     const amt = Math.max(100, Number(monthlyAmount) || 0);
-    const mos = Math.max(1, Number(remainingMonths) || 1);
+    const totalBal = Number(totalBalance) || 0;
+    const mos = Math.max(
+      1,
+      Number(remainingMonths) || (totalBal > 0 ? Math.ceil(totalBal / amt) : 1)
+    );
     const day = Math.min(28, Math.max(1, Number(dueDay) || 5));
     addLoan({
       provider: provider.trim() || 'BNPL App',
@@ -609,9 +613,20 @@ export const Trap2MinimumDue: React.FC = () => {
 
   const handleAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeCard) return;
+    const baseCard = activeCard ?? {
+      id: `card-${Date.now()}`,
+      cardName: 'Primary Credit Card',
+      totalBill: 0,
+      minimumDue: 0,
+      dueDate: '',
+      creditLimit: Math.max(50000, billNum * 2),
+      currentSpend: billNum,
+      statementDay: 15,
+      aprPercent: aprNum,
+      frozen: false,
+    };
     upsertCard({
-      ...activeCard,
+      ...baseCard,
       cardName: cardName.trim() || 'Primary Credit Card',
       totalBill: billNum,
       minimumDue: minNum,
@@ -817,7 +832,18 @@ export const Trap2MinimumDue: React.FC = () => {
               onClick={() => {
                 const next = !frozen;
                 setFrozen(next);
-                if (activeCard) upsertCard({ ...activeCard, frozen: next });
+                const baseCard = activeCard ?? {
+                  id: `card-${Date.now()}`,
+                  cardName: cardName.trim() || 'Primary Credit Card',
+                  totalBill: billNum,
+                  minimumDue: minNum,
+                  dueDate,
+                  creditLimit: Math.max(50000, billNum * 2),
+                  currentSpend: billNum,
+                  statementDay: 15,
+                  aprPercent: aprNum,
+                };
+                upsertCard({ ...baseCard, frozen: next });
               }}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
                 frozen
@@ -1072,7 +1098,7 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
                 active: !whatIfOverlay.active,
                 monthly: calc.effectiveMonthlyOutflow,
                 months,
-                label: `${itemName} (${months}m)`,
+                label: `${itemName.trim() || 'New EMI'} (${months}m)`,
               })
             }
             className={`w-full rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
@@ -1123,7 +1149,11 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
                 <div
                   className="h-full rounded-full bg-emerald-400"
                   style={{
-                    width: `${Math.min(100, Math.round((calc.compare6m.totalCost / calc.compare24m.totalCost) * 100))}%`,
+                    width: `${
+                      calc.compare24m.totalCost > 0
+                        ? Math.min(100, Math.round((calc.compare6m.totalCost / calc.compare24m.totalCost) * 100))
+                        : 0
+                    }%`,
                   }}
                 />
               </div>

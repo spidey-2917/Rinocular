@@ -1,13 +1,16 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowUpRight, Info, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
 import { StarkMinimalFooter } from '../components/StarkMinimalFooter';
-import { TrapContent } from '../components/traps/TrapRenderer';
 import { useRadar } from '../context/RadarContext';
 import { TrapId } from '../types/radar';
 import { computeMinimumDueImpact, formatINR, TRAPS_METADATA } from '../utils/finance';
+
+const TrapContent = lazy(() =>
+  import('../components/traps/TrapRenderer').then((m) => ({ default: m.TrapContent }))
+);
 
 const LANDING_TRAPS: TrapId[] = [4, 2, 3];
 const EASE_MERIDIAL = [0.22, 1, 0.36, 1] as const;
@@ -441,7 +444,15 @@ export const LandingPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <TrapContent trapId={expandedTrap} />
+                    <Suspense
+                      fallback={
+                        <div className="py-12 text-center text-xs uppercase tracking-[0.2em] text-white/50">
+                          Loading module...
+                        </div>
+                      }
+                    >
+                      <TrapContent trapId={expandedTrap} />
+                    </Suspense>
                   </motion.div>
 
                   <p className="text-center text-sm sm:text-base font-light text-white/85 mt-6">

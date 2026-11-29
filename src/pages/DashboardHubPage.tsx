@@ -127,9 +127,8 @@ export const DashboardHubPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const initialTrapParam = Number(searchParams.get('trap'));
-  const [activeTrap, setActiveTrap] = useState<TrapId | null>(
-    initialTrapParam >= 1 && initialTrapParam <= 8 ? (initialTrapParam as TrapId) : null
-  );
+  const activeTrap: TrapId | null =
+    initialTrapParam >= 1 && initialTrapParam <= 8 ? (initialTrapParam as TrapId) : null;
   const [profileOpen, setProfileOpen] = useState(false);
   const [resetNotice, setResetNotice] = useState(false);
   const profileRef = useRef<HTMLDivElement | null>(null);
@@ -153,15 +152,6 @@ export const DashboardHubPage: React.FC = () => {
       document.removeEventListener('keydown', handleEsc);
     };
   }, [profileOpen]);
-
-  useEffect(() => {
-    const p = Number(searchParams.get('trap'));
-    if (p >= 1 && p <= 8) {
-      setActiveTrap(p as TrapId);
-    } else if (!searchParams.get('trap')) {
-      setActiveTrap(null);
-    }
-  }, [searchParams]);
 
   const safeStats = useMemo(
     () => computeSafeToSpend(essentials, loans, cards, ious),
@@ -194,13 +184,11 @@ export const DashboardHubPage: React.FC = () => {
   );
 
   const openTrap = (id: TrapId) => {
-    setActiveTrap(id);
     setSearchParams({ trap: String(id) });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const closeTrap = () => {
-    setActiveTrap(null);
     setSearchParams({});
   };
 

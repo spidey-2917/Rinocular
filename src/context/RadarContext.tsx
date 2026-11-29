@@ -282,16 +282,20 @@ export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const markLoanKilled = (id: string, redirectToBuffer = true) => {
     setState((prev) => {
       const target = prev.loans.find((l) => l.id === id);
-      const freed = target && !target.killed ? target.monthlyAmount : 0;
+      if (!target) return prev;
+      const delta = target.killed ? -target.monthlyAmount : target.monthlyAmount;
       return {
         ...prev,
         loans: prev.loans.map((l) => (l.id === id ? { ...l, killed: !l.killed } : l)),
         essentials: redirectToBuffer
           ? {
               ...prev.essentials,
-              emergencyBufferSaved: Math.min(
-                prev.essentials.emergencyBufferTarget,
-                prev.essentials.emergencyBufferSaved + freed
+              emergencyBufferSaved: Math.max(
+                0,
+                Math.min(
+                  prev.essentials.emergencyBufferTarget,
+                  prev.essentials.emergencyBufferSaved + delta
+                )
               ),
             }
           : prev.essentials,

@@ -955,16 +955,28 @@ export const Trap7FeeDetector: React.FC = () => {
           </div>
 
           <div className="lg:col-span-7 space-y-4">
-            <div className="rounded-2xl border border-rose-400/35 bg-rose-500/[0.14] backdrop-blur-md p-5 space-y-1">
-              <div className="font-display text-lg font-semibold text-rose-200 flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-rose-300" />
-                Hidden Fee Leak: ₹{totalMonthlyLeak.toLocaleString('en-IN')}/month ={' '}
-                {formatINR(totalLeaseLeak)}/{leaseNum}m Wasted
+            {paymentMethod === 'Direct UPI / Bank Transfer' ? (
+              <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/[0.12] backdrop-blur-md p-5 space-y-1">
+                <div className="font-display text-lg font-semibold text-emerald-200 flex items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-emerald-300" />
+                  ₹0 Fee Leak — Direct UPI / Bank Transfer
+                </div>
+                <p className="text-xs text-white/80">
+                  You are avoiding {formatINR(totalLeaseLeak)}/{leaseNum}m in unnecessary card convenience surcharges.
+                </p>
               </div>
-              <p className="text-xs text-white/80">
-                You are paying an unnecessary platform surcharge via {paymentMethod}.
-              </p>
-            </div>
+            ) : (
+              <div className="rounded-2xl border border-rose-400/35 bg-rose-500/[0.14] backdrop-blur-md p-5 space-y-1">
+                <div className="font-display text-lg font-semibold text-rose-200 flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-rose-300" />
+                  Hidden Fee Leak: ₹{totalMonthlyLeak.toLocaleString('en-IN')}/month ={' '}
+                  {formatINR(totalLeaseLeak)}/{leaseNum}m Wasted
+                </div>
+                <p className="text-xs text-white/80">
+                  You are paying an unnecessary platform surcharge via {paymentMethod}.
+                </p>
+              </div>
+            )}
 
             <div className="frosted-inner-box p-5 sm:p-6 space-y-3 text-xs sm:text-sm">
               <h4 className="font-display text-base font-medium text-white">Fee &amp; Tax Breakdown</h4>
@@ -1031,14 +1043,25 @@ export const Trap8CreditHealth: React.FC = () => {
 
   const mergedCard = useMemo(
     () => ({
-      ...card,
-      cardName: cardLabel,
+      id: card?.id ?? 'primary-card',
+      cardName: cardLabel.trim() || 'Primary Credit Card',
+      totalBill: card?.totalBill ?? (Math.max(0, Number(spend) || 0)),
+      minimumDue: card?.minimumDue ?? Math.round((Math.max(0, Number(spend) || 0)) * 0.05),
+      dueDate: card?.dueDate ?? '',
+      aprPercent: card?.aprPercent ?? 42,
+      frozen: card?.frozen ?? false,
       creditLimit: Math.max(0, Number(limit) || 0),
       currentSpend: Math.max(0, Number(spend) || 0),
       statementDay: Math.min(28, Math.max(1, Number(statementDay) || 1)),
     }),
     [card, cardLabel, limit, spend, statementDay]
   );
+
+  const persistCardIfEntered = () => {
+    if (card || cardLabel.trim() || Number(limit) > 0 || Number(spend) > 0) {
+      upsertCard(mergedCard);
+    }
+  };
 
   const health = useMemo(() => computeCardUtilization(mergedCard), [mergedCard]);
   const earlyByDay = Math.max(1, mergedCard.statementDay - 2);
@@ -1067,7 +1090,7 @@ export const Trap8CreditHealth: React.FC = () => {
           <input
             value={cardLabel}
             onChange={(e) => setCardLabel(e.target.value)}
-            onBlur={() => card && upsertCard(mergedCard)}
+            onBlur={persistCardIfEntered}
             className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2 text-sm text-white focus:outline-none"
           />
         </div>
@@ -1085,7 +1108,7 @@ export const Trap8CreditHealth: React.FC = () => {
                 setLimit(e.target.value);
                 setPaidEarlyDone(false);
               }}
-              onBlur={() => card && upsertCard(mergedCard)}
+              onBlur={persistCardIfEntered}
               className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:outline-none"
             />
           </div>
@@ -1101,7 +1124,7 @@ export const Trap8CreditHealth: React.FC = () => {
                 setSpend(e.target.value);
                 setPaidEarlyDone(false);
               }}
-              onBlur={() => card && upsertCard(mergedCard)}
+              onBlur={persistCardIfEntered}
               className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:outline-none"
             />
           </div>
@@ -1116,7 +1139,7 @@ export const Trap8CreditHealth: React.FC = () => {
               max={28}
               value={statementDay}
               onChange={(e) => setStatementDay(e.target.value)}
-              onBlur={() => card && upsertCard(mergedCard)}
+              onBlur={persistCardIfEntered}
               className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:outline-none"
             />
           </div>

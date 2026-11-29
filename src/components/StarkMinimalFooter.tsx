@@ -1,6 +1,6 @@
 import React from 'react';
 import { Home } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useRadar } from '../context/RadarContext';
 import { BrandLogo } from './BrandLogo';
 
@@ -83,12 +83,12 @@ export const StarkMinimalFooter: React.FC<StarkMinimalFooterProps> = ({ onGoHome
             Disclaimer: Rinocular provides educational &amp; budgeting estimates only. Always verify exact APR, processing fees, and repayment terms on your lender&apos;s official Key Fact Statement (KFS) or sachet.rbi.org.in.
           </p>
           <div className="flex items-center gap-4 shrink-0 text-white/55">
-            <a href="/privacy" className="hover:text-white underline-offset-4 hover:underline">
+            <Link to="/privacy" className="hover:text-white underline-offset-4 hover:underline">
               Privacy Policy
-            </a>
-            <a href="/terms" className="hover:text-white underline-offset-4 hover:underline">
+            </Link>
+            <Link to="/terms" className="hover:text-white underline-offset-4 hover:underline">
               Terms of Service
-            </a>
+            </Link>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import {
+import type {
   BnplLoanItem,
   CreditCardItem,
   EssentialsProfile,
@@ -153,7 +153,7 @@ export function computeSafeToSpend(
   }, 0);
 
   const totalObligations =
-    fixedEssentials + monthlyLoanTotal + monthlyIouCommitments + cards.reduce((s, c) => s + c.minimumDue, 0);
+    fixedEssentials + monthlyLoanTotal + monthlyIouCommitments + monthlyCardCommitments;
   const monthlyLeftover = essentials.monthlyIncome - totalObligations;
   const safeDaily = Math.max(0, Math.round(monthlyLeftover / 30));
 
@@ -421,15 +421,55 @@ export function computeEscapePlan(
     strategy === 'avalanche' ? b.apr - a.apr : a.balance - b.balance
   );
 
-  // Estimate baseline vs accelerated months to debt-free
+  // Simulate month-by-month compounding APR payoff so Avalanche vs Snowball differ accurately
+  const simulatePayoffMonths = (ordered: typeof sorted, extra: number): number => {
+    if (ordered.length === 0) return 0;
+    const balances = ordered.map((d) => d.balance);
+    const mins = ordered.map((d) => d.monthlyMin);
+    const rates = ordered.map((d) => Math.max(0, d.apr) / 100 / 12);
+    let months = 0;
+    const maxMonths = 120;
+
+    while (balances.some((b) => b > 1) && months < maxMonths) {
+      months++;
+      // Apply monthly interest
+      for (let i = 0; i < balances.length; i++) {
+        if (balances[i] > 0) {
+          balances[i] += balances[i] * rates[i];
+        }
+      }
+      // Pay minimums first; any freed minimums from cleared debts roll into snowball/avalanche pool
+      let pool = extra;
+      for (let i = 0; i < balances.length; i++) {
+        if (balances[i] <= 0) {
+          pool += mins[i];
+        } else {
+          const pay = Math.min(balances[i], mins[i]);
+          balances[i] -= pay;
+          if (mins[i] > pay) {
+            pool += mins[i] - pay;
+          }
+        }
+      }
+      // Apply remaining pool to highest-priority active debt(s)
+      for (let i = 0; i < balances.length && pool > 0; i++) {
+        if (balances[i] > 0) {
+          const pay = Math.min(balances[i], pool);
+          balances[i] -= pay;
+          pool -= pay;
+        }
+      }
+    }
+    return months;
+  };
+
   const totalDebt = sorted.reduce((s, d) => s + d.balance, 0);
   const totalBaseMonthly = Math.max(
     1,
     sorted.reduce((s, d) => s + d.monthlyMin, 0)
   );
-  const baseMonths = totalDebt > 0 ? Math.ceil(totalDebt / totalBaseMonthly) : 0;
-  const accelMonths =
-    totalDebt > 0 ? Math.max(1, Math.ceil(totalDebt / (totalBaseMonthly + extraMonthly))) : 0;
+  const baseMonths = simulatePayoffMonths(sorted, 0);
+  const accelMonths = simulatePayoffMonths(sorted, Math.max(0, extraMonthly));
   const monthsSaved = Math.max(0, baseMonths - accelMonths);
 
   const targetDate = new Date();
