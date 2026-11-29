@@ -168,3 +168,23 @@ test('buildCollisionTimeline returns 12 months and flags high ratio months', () 
   assert.equal(timeline[0].status, 'Collision');
   assert.equal(timeline[2].status, 'Safe');
 });
+
+test('15-Day BNPL doubles monthly cashflow impact in Safe-to-Spend and timeline', () => {
+  const biweekly: BnplLoanItem[] = [
+    {
+      id: 'l1',
+      provider: 'Simpl',
+      title: '15-Day BNPL',
+      monthlyAmount: 2000,
+      remainingMonths: 2,
+      dueDay: 5,
+      interestRateApr: 24,
+      bucket: 'Lifestyle',
+      billingCycle: '15-Day BNPL',
+    },
+  ];
+  const safe = computeSafeToSpend(baseEssentials, biweekly, [], []);
+  assert.equal(safe.monthlyLoanTotal, 4000);
+  const timeline = buildCollisionTimeline(baseEssentials, biweekly, [], []);
+  assert.equal(timeline[0].baseBills, 4000);
+});

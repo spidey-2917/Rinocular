@@ -143,7 +143,10 @@ export function computeSafeToSpend(
   const fixedEssentials =
     essentials.rentOrHostel + essentials.foodAndGroceries + essentials.utilitiesAndCommute;
   const monthlyLoanTotal = activeLoans.reduce(
-    (sum, l) => sum + l.monthlyAmount + (l.convenienceFeeMonthly || 0),
+    (sum, l) =>
+      sum +
+      l.monthlyAmount * (l.billingCycle === '15-Day BNPL' ? 2 : 1) +
+      (l.convenienceFeeMonthly || 0),
     0
   );
   const monthlyCardCommitments = cards.reduce((sum, c) => sum + c.totalBill, 0);
@@ -202,7 +205,9 @@ export function buildCollisionTimeline(
     let baseBills = 0;
     for (const loan of activeLoans) {
       if (m < loan.remainingMonths) {
-        baseBills += loan.monthlyAmount + (loan.convenienceFeeMonthly || 0);
+        baseBills +=
+          loan.monthlyAmount * (loan.billingCycle === '15-Day BNPL' ? 2 : 1) +
+          (loan.convenienceFeeMonthly || 0);
       }
     }
     if (m === 0) {

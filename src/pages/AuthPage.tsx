@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Lock, Cloud } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
-import { useRadar } from '../context/RadarContext';
+import { useRadar } from '../context/useRadar';
 
 export const AuthPage: React.FC = () => {
   const navigate = useNavigate();

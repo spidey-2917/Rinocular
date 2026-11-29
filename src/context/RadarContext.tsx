@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { RadarContext, type RadarState, type SyncStatus } from './useRadar';
 import type {
   BnplLoanItem,
   CreditCardItem,
@@ -7,15 +8,6 @@ import type {
   PersonalIouItem,
   UserSession,
 } from '../types/radar';
-
-interface RadarState {
-  session: UserSession;
-  essentials: EssentialsProfile;
-  loans: BnplLoanItem[];
-  cards: CreditCardItem[];
-  ious: PersonalIouItem[];
-  whatIfOverlay: { active: boolean; monthly: number; months: number; label: string };
-}
 
 const STORAGE_KEY = 'silent_debt_radar_v1_state';
 
@@ -47,41 +39,6 @@ const EMPTY_STATE: RadarState = {
     label: '',
   },
 };
-
-export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
-
-interface RadarContextValue extends RadarState {
-  supabaseEnabled: boolean;
-  syncStatus: SyncStatus;
-  authUserId: string | null;
-  loginOrSignup: (payload: Partial<UserSession>) => void;
-  signInWithSupabaseEmail: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUpWithSupabaseEmail: (
-    email: string,
-    password: string,
-    firstName: string,
-    lastName: string
-  ) => Promise<{ error: string | null; needsVerification?: boolean }>;
-  signInWithSupabaseOAuth: (provider: 'google' | 'apple') => Promise<{ error: string | null }>;
-  logout: () => Promise<void>;
-  updateEssentials: (patch: Partial<EssentialsProfile>) => void;
-  addLoan: (loan: Omit<BnplLoanItem, 'id'>) => void;
-  markLoanKilled: (id: string, redirectToBuffer?: boolean) => void;
-  deleteLoan: (id: string) => void;
-  upsertCard: (card: CreditCardItem) => void;
-  addCard: (card: Omit<CreditCardItem, 'id'>) => void;
-  addIou: (iou: Omit<PersonalIouItem, 'id'>) => void;
-  updateIou: (id: string, patch: Partial<PersonalIouItem>) => void;
-  deleteIou: (id: string) => void;
-  advanceIouMilestone: (id: string) => void;
-  setWhatIfOverlay: (overlay: RadarState['whatIfOverlay']) => void;
-  resetDemoData: () => void;
-  wipeAllData: () => void;
-  exportBackupJson: () => void;
-  importBackupJson: (raw: string) => { ok: boolean; error?: string };
-}
-
-const RadarContext = createContext<RadarContextValue | null>(null);
 
 export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<RadarState>(() => {
@@ -256,13 +213,12 @@ export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     setAuthUserId(null);
     setSyncStatus('local');
-    setState((prev) => ({
-      ...prev,
-      session: {
-        ...prev.session,
-        signedIn: false,
-      },
-    }));
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setState(EMPTY_STATE);
   };
 
   const updateEssentials = (patch: Partial<EssentialsProfile>) => {
@@ -393,16 +349,44 @@ export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const importBackupJson = (raw: string): { ok: boolean; error?: string } => {
     try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object' || !parsed.essentials) {
+      const parsed = JSON.parse(raw) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object' || !parsed.essentials || typeof parsed.essentials !== 'object') {
         return { ok: false, error: 'Invalid backup JSON format.' };
       }
+      const num = (v: unknown, fallback = 0) =>
+        typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+      const e = parsed.essentials as Record<string, unknown>;
+      const safeEssentials: EssentialsProfile = {
+        monthlyIncome: num(e.monthlyIncome),
+        rentOrHostel: num(e.rentOrHostel),
+        foodAndGroceries: num(e.foodAndGroceries),
+        utilitiesAndCommute: num(e.utilitiesAndCommute),
+        emergencyBufferSaved: num(e.emergencyBufferSaved),
+        emergencyBufferTarget: Math.max(1000, num(e.emergencyBufferTarget, 25000)),
+        monthlyHoursWorked: Math.max(1, num(e.monthlyHoursWorked, 160)),
+      };
+      const safeLoans = Array.isArray(parsed.loans)
+        ? (parsed.loans as BnplLoanItem[]).filter(
+            (l) => l && typeof l.id === 'string' && typeof l.monthlyAmount === 'number' && Number.isFinite(l.monthlyAmount)
+          )
+        : [];
+      const safeCards = Array.isArray(parsed.cards)
+        ? (parsed.cards as CreditCardItem[]).filter(
+            (c) => c && typeof c.id === 'string' && typeof c.creditLimit === 'number' && Number.isFinite(c.creditLimit)
+          )
+        : [];
+      const safeIous = Array.isArray(parsed.ious)
+        ? (parsed.ious as PersonalIouItem[]).filter(
+            (i) => i && typeof i.id === 'string' && typeof i.totalBorrowed === 'number' && Number.isFinite(i.totalBorrowed)
+          )
+        : [];
+
       setState((prev) => ({
         ...prev,
-        essentials: { ...EMPTY_STATE.essentials, ...parsed.essentials },
-        loans: Array.isArray(parsed.loans) ? parsed.loans : [],
-        cards: Array.isArray(parsed.cards) ? parsed.cards : [],
-        ious: Array.isArray(parsed.ious) ? parsed.ious : [],
+        essentials: safeEssentials,
+        loans: safeLoans,
+        cards: safeCards,
+        ious: safeIous,
       }));
       return { ok: true };
     } catch {
@@ -443,9 +427,3 @@ export const RadarProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     </RadarContext.Provider>
   );
 };
-
-export function useRadar() {
-  const ctx = useContext(RadarContext);
-  if (!ctx) throw new Error('useRadar must be used inside RadarProvider');
-  return ctx;
-}

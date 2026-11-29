@@ -1,7 +1,7 @@
 import React from 'react';
 import { Home } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useRadar } from '../context/RadarContext';
+import { useRadar } from '../context/useRadar';
 import { BrandLogo } from './BrandLogo';
 
 interface StarkMinimalFooterProps {

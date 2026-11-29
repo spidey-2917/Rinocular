@@ -23,7 +23,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
-import { useRadar } from '../../context/RadarContext';
+import { useRadar } from '../../context/useRadar';
 import { FieldLabel, InfoHint } from '../InfoHint';
 import { checkLenderWhitelist, RBI_LENDERS } from '../../data/rbiLenders';
 import { BnplProvider, SpendingBucket } from '../../types/radar';
@@ -66,7 +66,7 @@ export const Trap1CollisionRadar: React.FC = () => {
   const [monthlyAmount, setMonthlyAmount] = useState('');
   const [aprRate, setAprRate] = useState('');
   const [dueDay, setDueDay] = useState('');
-  const [remainingMonths, setRemainingMonths] = useState('1');
+  const [remainingMonths, setRemainingMonths] = useState('');
   const [lateFee, setLateFee] = useState('');
   const [bucket, setBucket] = useState<SpendingBucket>('Lifestyle');
   const [smsText, setSmsText] = useState('');
@@ -142,6 +142,7 @@ export const Trap1CollisionRadar: React.FC = () => {
       dueDay: day,
       interestRateApr: Math.max(0, Number(aprRate) || 24),
       bucket,
+      billingCycle,
     });
     setSmsText('');
     setSmsNotice('');
@@ -359,6 +360,7 @@ export const Trap1CollisionRadar: React.FC = () => {
               <input
                 type="number"
                 min={1}
+                placeholder="1"
                 value={remainingMonths}
                 onChange={(e) => setRemainingMonths(e.target.value)}
                 className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:border-white/40 focus:outline-none"
@@ -587,9 +589,29 @@ export const Trap1CollisionRadar: React.FC = () => {
  * 2. Credit Card Minimum Due — 3-Way Outcome Comparison + Freeze Card Alert
  * ============================================================================ */
 export const Trap2MinimumDue: React.FC = () => {
-  const { cards, upsertCard } = useRadar();
-  const activeCard = cards[0];
+  const { cards, upsertCard, addCard } = useRadar();
+  const [selectedCardId, setSelectedCardId] = useState<string>('');
+  const activeCard = cards.find((c) => c.id === selectedCardId) ?? cards[0];
 
+  return (
+    <Trap2MinimumDueInner
+      key={activeCard?.id ?? 'empty-card'}
+      cards={cards}
+      activeCard={activeCard}
+      onSelectCard={setSelectedCardId}
+      upsertCard={upsertCard}
+      addCard={addCard}
+    />
+  );
+};
+
+const Trap2MinimumDueInner: React.FC<{
+  cards: ReturnType<typeof useRadar>['cards'];
+  activeCard: ReturnType<typeof useRadar>['cards'][number] | undefined;
+  onSelectCard: (id: string) => void;
+  upsertCard: ReturnType<typeof useRadar>['upsertCard'];
+  addCard: ReturnType<typeof useRadar>['addCard'];
+}> = ({ cards, activeCard, onSelectCard, upsertCard, addCard }) => {
   const [cardName, setCardName] = useState(activeCard?.cardName ?? '');
   const [totalBill, setTotalBill] = useState(activeCard?.totalBill ? String(activeCard.totalBill) : '');
   const [minimumDue, setMinimumDue] = useState(activeCard?.minimumDue ? String(activeCard.minimumDue) : '');
@@ -640,9 +662,48 @@ export const Trap2MinimumDue: React.FC = () => {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left Calculator Form */}
       <form onSubmit={handleAnalyze} className="lg:col-span-5 frosted-inner-box p-5 sm:p-6 space-y-4">
-        <h3 className="font-display text-lg font-medium text-white">
-          Credit Card Minimum Due Calculator
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-medium text-white">
+            Credit Card Minimum Due Calculator
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              addCard({
+                cardName: `Card ${cards.length + 1}`,
+                totalBill: 0,
+                minimumDue: 0,
+                dueDate: '',
+                creditLimit: 50000,
+                currentSpend: 0,
+                statementDay: 15,
+                aprPercent: 42,
+              });
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/85 hover:bg-white hover:text-black transition-colors cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Add Card
+          </button>
+        </div>
+
+        {cards.length > 1 && (
+          <div className="flex flex-wrap gap-1.5">
+            {cards.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onSelectCard(c.id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
+                  activeCard?.id === c.id
+                    ? 'bg-white text-black border-white'
+                    : 'border-white/15 bg-white/[0.04] text-white/75 hover:border-white/35'
+                }`}
+              >
+                {c.cardName || 'Card'}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div>
           <FieldLabel
@@ -881,8 +942,10 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
   const months = Math.max(1, (Number(tenureYears) || 0) * 12 + (Number(tenureMonths) || 0));
   const [hiddenApr, setHiddenApr] = useState('15');
   const [processingFee, setProcessingFee] = useState('');
-  const [salary, setSalary] = useState(essentials.monthlyIncome ? String(essentials.monthlyIncome) : '');
-  const [workHours, setWorkHours] = useState(String(essentials.monthlyHoursWorked || 160));
+  const [salaryOverride, setSalaryOverride] = useState<string | null>(null);
+  const [workHoursOverride, setWorkHoursOverride] = useState<string | null>(null);
+  const salary = salaryOverride ?? (essentials.monthlyIncome ? String(essentials.monthlyIncome) : '');
+  const workHours = workHoursOverride ?? String(essentials.monthlyHoursWorked || 160);
   const existingEmisDefault = loans
     .filter((l) => !l.killed)
     .reduce((s, l) => s + l.monthlyAmount, 0);
@@ -1059,7 +1122,7 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
             <input
               type="number"
               value={salary}
-              onChange={(e) => setSalary(e.target.value)}
+              onChange={(e) => setSalaryOverride(e.target.value)}
               className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:border-white/40 focus:outline-none"
             />
           </div>
@@ -1071,7 +1134,7 @@ export const Trap3TrueCostXRay: React.FC<{ compact?: boolean }> = ({ compact = f
             <input
               type="number"
               value={workHours}
-              onChange={(e) => setWorkHours(e.target.value)}
+              onChange={(e) => setWorkHoursOverride(e.target.value)}
               className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white tabular-nums focus:border-white/40 focus:outline-none"
             />
           </div>
@@ -1514,8 +1577,11 @@ export const Trap4RbiShield: React.FC = () => {
 
           {/* Seeded DLA Reference */}
           <div className="frosted-inner-box p-4 sm:p-5">
-            <div className="text-xs font-medium text-white/75 mb-2.5">
-              Seeded RBI Digital Lending Apps Reference ({RBI_LENDERS.length} entries)
+            <div className="flex items-center justify-between gap-2 mb-2.5">
+              <span className="text-xs font-medium text-white/75">
+                Seeded RBI Digital Lending Apps Reference ({RBI_LENDERS.length} entries)
+              </span>
+              <span className="text-[10px] text-white/45">Last verified: Nov 2026</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {RBI_LENDERS.slice(0, 6).map((item) => (

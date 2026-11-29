@@ -14,7 +14,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import { useRadar } from '../../context/RadarContext';
+import { useRadar } from '../../context/useRadar';
 import { FieldLabel, InfoHint } from '../InfoHint';
 import { PersonalIouItem } from '../../types/radar';
 import {
@@ -43,6 +43,7 @@ export const Trap5PersonalIou: React.FC = () => {
   const [priority, setPriority] = useState<'Low' | 'Medium' | 'High'>('High');
   const [personalNote, setPersonalNote] = useState('');
   const [copied, setCopied] = useState(false);
+  const [selectedIouId, setSelectedIouId] = useState<string>(ious[0]?.id ?? '');
 
   const totalRemaining = ious.reduce((s, i) => s + Math.max(0, i.totalBorrowed - i.paidSoFar), 0);
   const monthlyIouHoldback = ious.reduce((s, i) => {
@@ -50,7 +51,7 @@ export const Trap5PersonalIou: React.FC = () => {
     return s + (rem > 0 ? Math.ceil(rem / Math.max(1, i.milestonesTotal)) : 0);
   }, 0);
 
-  const primaryIou = ious[0];
+  const primaryIou = ious.find((i) => i.id === selectedIouId) ?? ious[0];
   const previewMessage = primaryIou
     ? `Hey ${primaryIou.personName.split(' ')[0]}, just wanted to update you on the ${formatINR(
         primaryIou.totalBorrowed
@@ -58,7 +59,7 @@ export const Trap5PersonalIou: React.FC = () => {
         primaryIou.paidSoFar
       )}, and I have scheduled the remaining ${formatINR(
         Math.max(0, primaryIou.totalBorrowed - primaryIou.paidSoFar)
-      )} by ${primaryIou.targetDate}. Thanks again for helping out!`
+      )} by ${primaryIou.targetDate || 'soon'}. Thanks again for helping out!`
     : 'No active personal IOUs right now.';
 
   const handleAdd = (e: React.FormEvent) => {
@@ -401,8 +402,24 @@ export const Trap5PersonalIou: React.FC = () => {
 
         {/* Ready-to-Copy WhatsApp Update Preview */}
         <div className="frosted-inner-box p-5 space-y-3">
-          <div className="font-display text-sm font-semibold text-white">
-            Ready-to-Copy WhatsApp Update Preview
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="font-display text-sm font-semibold text-white">
+              Ready-to-Copy WhatsApp Update Preview
+            </div>
+            {ious.length > 1 && (
+              <select
+                value={primaryIou?.id ?? ''}
+                onChange={(e) => setSelectedIouId(e.target.value)}
+                aria-label="Select IOU for WhatsApp preview"
+                className="rounded-lg border border-white/15 bg-[#121319] px-2.5 py-1 text-xs text-white focus:outline-none"
+              >
+                {ious.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {i.personName}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
           <div className="rounded-xl border border-white/12 bg-black/35 p-3.5 text-xs text-white/80 leading-relaxed">
             {previewMessage}
@@ -1029,9 +1046,29 @@ export const Trap7FeeDetector: React.FC = () => {
  * 8. Credit Health Meter — Direct Inputs + Semicircular SVG Gauge + Early Pay
  * ============================================================================ */
 export const Trap8CreditHealth: React.FC = () => {
-  const { cards, upsertCard } = useRadar();
-  const card = cards[0];
+  const { cards, upsertCard, addCard } = useRadar();
+  const [selectedCardId, setSelectedCardId] = useState<string>('');
+  const card = cards.find((c) => c.id === selectedCardId) ?? cards[0];
 
+  return (
+    <Trap8CreditHealthInner
+      key={card?.id ?? 'empty-card'}
+      cards={cards}
+      card={card}
+      onSelectCard={setSelectedCardId}
+      upsertCard={upsertCard}
+      addCard={addCard}
+    />
+  );
+};
+
+const Trap8CreditHealthInner: React.FC<{
+  cards: ReturnType<typeof useRadar>['cards'];
+  card: ReturnType<typeof useRadar>['cards'][number] | undefined;
+  onSelectCard: (id: string) => void;
+  upsertCard: ReturnType<typeof useRadar>['upsertCard'];
+  addCard: ReturnType<typeof useRadar>['addCard'];
+}> = ({ cards, card, onSelectCard, upsertCard, addCard }) => {
   const [cardLabel, setCardLabel] = useState(card?.cardName ?? '');
   const [limit, setLimit] = useState(card?.creditLimit ? String(card.creditLimit) : '');
   const [spend, setSpend] = useState(card?.currentSpend ? String(card.currentSpend) : '');
@@ -1064,12 +1101,22 @@ export const Trap8CreditHealth: React.FC = () => {
   };
 
   const health = useMemo(() => computeCardUtilization(mergedCard), [mergedCard]);
+  const previewCard = useMemo(
+    () => ({
+      ...mergedCard,
+      currentSpend: paidEarlyDone
+        ? Math.max(0, mergedCard.currentSpend - health.earlyPayNeeded)
+        : mergedCard.currentSpend,
+    }),
+    [mergedCard, paidEarlyDone, health.earlyPayNeeded]
+  );
+  const previewHealth = useMemo(() => computeCardUtilization(previewCard), [previewCard]);
   const earlyByDay = Math.max(1, mergedCard.statementDay - 2);
   const inquiriesNum = Math.max(0, Number(inquiries90d) || 0);
   const oldestNum = Math.max(1, Number(oldestMonths) || 14);
 
   // Semicircular gauge math (180 degrees)
-  const clampedPct = Math.min(100, Math.max(0, health.pct));
+  const clampedPct = Math.min(100, Math.max(0, previewHealth.pct));
   const radius = 84;
   const circumferenceHalf = Math.PI * radius;
   const filledLen = (clampedPct / 100) * circumferenceHalf;
@@ -1078,9 +1125,48 @@ export const Trap8CreditHealth: React.FC = () => {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       {/* Left: Credit Health Direct Input */}
       <div className="lg:col-span-5 frosted-inner-box p-5 sm:p-6 space-y-3.5">
-        <h3 className="font-display text-lg font-medium text-white flex items-center gap-2">
-          <Gauge className="w-5 h-5 text-white/80" /> Credit Health Direct Input
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-medium text-white flex items-center gap-2">
+            <Gauge className="w-5 h-5 text-white/80" /> Credit Health Direct Input
+          </h3>
+          <button
+            type="button"
+            onClick={() => {
+              addCard({
+                cardName: `Card ${cards.length + 1}`,
+                totalBill: 0,
+                minimumDue: 0,
+                dueDate: '',
+                creditLimit: 50000,
+                currentSpend: 0,
+                statementDay: 15,
+                aprPercent: 42,
+              });
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/[0.06] px-2.5 py-1 text-[11px] font-medium text-white/85 hover:bg-white hover:text-black transition-colors cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Add Card
+          </button>
+        </div>
+
+        {cards.length > 1 && (
+          <div className="flex flex-wrap gap-1.5">
+            {cards.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onSelectCard(c.id)}
+                className={`rounded-full px-3 py-1 text-[11px] font-medium border transition-colors cursor-pointer ${
+                  card?.id === c.id
+                    ? 'bg-white text-black border-white'
+                    : 'border-white/15 bg-white/[0.04] text-white/75 hover:border-white/35'
+                }`}
+              >
+                {c.cardName || 'Card'}
+              </button>
+            ))}
+          </div>
+        )}
 
         <div>
           <FieldLabel
@@ -1211,7 +1297,7 @@ export const Trap8CreditHealth: React.FC = () => {
                 d="M 26 110 A 84 84 0 0 1 194 110"
                 fill="none"
                 stroke={
-                  health.pct <= 30 ? '#34d399' : health.pct <= 50 ? '#fbbf24' : '#fb7185'
+                  previewHealth.pct <= 30 ? '#34d399' : previewHealth.pct <= 50 ? '#fbbf24' : '#fb7185'
                 }
                 strokeWidth="16"
                 strokeLinecap="round"
@@ -1221,24 +1307,26 @@ export const Trap8CreditHealth: React.FC = () => {
             <div className="absolute bottom-2 text-center">
               <div
                 className={`text-4xl font-display font-bold tabular-nums ${
-                  health.pct <= 30
+                  previewHealth.pct <= 30
                     ? 'text-emerald-300'
-                    : health.pct <= 50
+                    : previewHealth.pct <= 50
                     ? 'text-amber-300'
                     : 'text-rose-400'
                 }`}
               >
-                {health.pct}%
+                {previewHealth.pct}%
               </div>
               <div className="text-[11px] text-white/60 tabular-nums">
-                {formatINR(mergedCard.currentSpend)} / {formatINR(mergedCard.creditLimit)}
+                {formatINR(previewCard.currentSpend)} / {formatINR(previewCard.creditLimit)}
               </div>
             </div>
           </div>
 
           <p className="mt-2 text-xs text-center text-white/75">
-            {health.pct > 30
-              ? `High Utilization (${health.pct - 30}% Over Safe 30% Threshold)`
+            {previewHealth.pct > 30
+              ? `High Utilization (${previewHealth.pct - 30}% Over Safe 30% Threshold)`
+              : paidEarlyDone
+              ? 'Simulated Early Pay — Utilization Safely Under 30%'
               : 'Optimal Utilization — Under 30% CIBIL Safe Threshold'}
           </p>
         </div>

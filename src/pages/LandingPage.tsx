@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowUpRight, Info, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
 import { StarkMinimalFooter } from '../components/StarkMinimalFooter';
-import { useRadar } from '../context/RadarContext';
+import { useRadar } from '../context/useRadar';
 import { TrapId } from '../types/radar';
 import { computeMinimumDueImpact, formatINR, TRAPS_METADATA } from '../utils/finance';
 

@@ -19,6 +19,7 @@ export interface BnplLoanItem {
   dueDay: number; // 1..28
   interestRateApr: number;
   bucket: SpendingBucket;
+  billingCycle?: '15-Day BNPL' | 'Monthly EMI';
   convenienceFeeMonthly?: number; // for Trap 7 Rent-on-Credit / intermediary fees
   isRentOnCredit?: boolean;
   killed?: boolean;

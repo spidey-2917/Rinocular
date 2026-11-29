@@ -131,6 +131,7 @@ interface FieldLabelProps {
   label: string;
   hint: string;
   className?: string;
+  htmlFor?: string;
 }
 
 /** Standard input label with inline [i] tooltip badge */
@@ -138,9 +139,10 @@ export const FieldLabel: React.FC<FieldLabelProps> = ({
   label,
   hint,
   className = 'mb-1',
+  htmlFor,
 }) => (
-  <div className={`flex items-center gap-1.5 text-[11px] text-white/60 ${className}`}>
+  <label htmlFor={htmlFor} className={`flex items-center gap-1.5 text-[11px] text-white/60 ${className}`}>
     <span>{label}</span>
     <InfoHint label={label} text={hint} />
-  </div>
+  </label>
 );

@@ -20,7 +20,7 @@ import { CurrencyMatrixBackground } from '../components/CurrencyMatrixBackground
 import { GuardNetUpcoming } from '../components/GuardNetUpcoming';
 import { StarkMinimalFooter } from '../components/StarkMinimalFooter';
 import { TrapContent } from '../components/traps/TrapRenderer';
-import { useRadar } from '../context/RadarContext';
+import { useRadar } from '../context/useRadar';
 import { TrapId } from '../types/radar';
 import {
   buildCollisionTimeline,
@@ -117,6 +117,7 @@ export const DashboardHubPage: React.FC = () => {
     loans,
     cards,
     ious,
+    updateEssentials,
     logout,
     wipeAllData,
     exportBackupJson,
@@ -612,6 +613,49 @@ export const DashboardHubPage: React.FC = () => {
                   Every liability. Every commitment. One clear picture.
                 </p>
               </div>
+
+              {essentials.monthlyIncome === 0 && (
+                <div className="mb-6 rounded-2xl border border-white/20 bg-white/[0.04] backdrop-blur-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+                      60-Second Quick Start
+                    </div>
+                    <div className="text-sm font-medium text-white">
+                      Enter your monthly take-home &amp; essentials to activate live radar signals
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Monthly Income (₹)"
+                      aria-label="Monthly Income in Rupees"
+                      onChange={(e) =>
+                        updateEssentials({ monthlyIncome: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                      className="w-40 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-white/40 tabular-nums focus:border-white/45 focus:outline-none"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="Rent / Hostel (₹)"
+                      aria-label="Monthly Rent or Hostel in Rupees"
+                      value={essentials.rentOrHostel || ''}
+                      onChange={(e) =>
+                        updateEssentials({ rentOrHostel: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                      className="w-36 rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white placeholder:text-white/40 tabular-nums focus:border-white/45 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openTrap(1)}
+                      className="rounded-xl bg-white px-3.5 py-2 text-xs font-semibold text-black hover:bg-white/90 transition-colors cursor-pointer"
+                    >
+                      Add 1st Bill →
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* 8 Knowa-cornered Frosted-Glass Tabs: 6 above fold (01–06), 2 peeking below (07–08) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-5">
